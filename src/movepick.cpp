@@ -256,8 +256,6 @@ ExtMove* MovePicker::generate_and_score() {
 
     static_assert(Type == CAPTURES || Type == QUIETS || Type == EVASIONS, "Wrong type");
 
-    const Color us = pos.side_to_move();
-
     [[maybe_unused]] Bitboard threatByLesser[KING + 1];
     if constexpr (Type == QUIETS)
     {
@@ -274,7 +272,7 @@ ExtMove* MovePicker::generate_and_score() {
     [[maybe_unused]] const Bitboard threats =
       Type == CAPTURES && ml.size() ? pos.threats_by(ALL_PIECES) : 0;
 
-    const auto* mainHist = Type != CAPTURES ? &(*mainHistory)[us] : nullptr;
+    const auto* mainHist = Type != CAPTURES ? &(*mainHistory) : nullptr;
     const auto* pawnHist = Type == QUIETS ? &sharedHistory->pawn_entry(pos) : nullptr;
     const auto* ch0      = Type != CAPTURES ? continuationHistory[0] : nullptr;
     const auto* ch1      = Type == QUIETS ? continuationHistory[1] : nullptr;
@@ -305,7 +303,7 @@ ExtMove* MovePicker::generate_and_score() {
             // Use a local accumulator to eliminate redundant stores to m.value
 
             // histories
-            int value = 2 * (*mainHist)[m.raw()];
+            int value = 2 * (*mainHist)[pc][m.raw()];
             value += 2 * (*pawnHist)[pc][to];
             value += (*ch0)[pc][to];
             value += (*ch1)[pc][to];
@@ -333,7 +331,7 @@ ExtMove* MovePicker::generate_and_score() {
             if (pos.capture_stage(m))
                 m.value = PieceValue[capturedPiece] + (1 << 28);
             else
-                m.value = (*mainHist)[m.raw()] + (*ch0)[pc][to];
+                m.value = (*mainHist)[pc][m.raw()] + (*ch0)[pc][to];
         }
     }
     return it;

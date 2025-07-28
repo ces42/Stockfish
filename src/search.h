@@ -120,6 +120,7 @@ struct Stack {
     CaptureHistoryEntry*      captureEntry;
     int                       ply;
     Move                      currentMove;
+    Piece                     currentMovePc;
     Move                      excludedMove;
     Value                     staticEval;
     int                       statScore;
