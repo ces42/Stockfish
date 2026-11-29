@@ -125,6 +125,7 @@ void update_correction_history(const Position& pos,
     auto&         shared        = workerThread.sharedHistory;
 
     shared.pawn_correction_entry(pos).pawn[bool(pos.pieces(QUEEN))] << bonus;
+    shared.pawn_correction_entry(pos).pawn[!bool(pos.pieces(QUEEN))] << bonus / 8;
     shared.minor_piece_correction_entry(pos).minor << bonus * 144 / 128;
     shared.nonpawn_correction_entry<WHITE>(pos).nonPawnWhite << bonus * nonPawnWeight / 128;
     shared.nonpawn_correction_entry<BLACK>(pos).nonPawnBlack << bonus * nonPawnWeight / 128;
