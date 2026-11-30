@@ -95,7 +95,19 @@ const std::array<int, MAX_MOVES> reductions = [] {
 int correction_value(const Worker& w, const Position& pos, const Stack* const ss) {
     const auto  m      = (ss - 1)->currentMove;
     const auto& shared = w.sharedHistory;
-    const int   pcv    = shared.pawn_correction_entry(pos).pawn[bool(pos.pieces(QUEEN))];
+
+    constexpr Bitboard light = 0x55AA'55AA'55AA'55AAULL;
+    constexpr Bitboard dark  = ~light;
+
+    const Bitboard wb = pos.pieces(WHITE, BISHOP);
+    const Bitboard bb = pos.pieces(BLACK, BISHOP);
+
+    const bool lightAdv = bool(wb & light) && !bool(bb & light);
+    const bool darkAdv  = bool(wb & dark)  && !bool(bb & dark);
+
+    const int pawnIncentive = (int(lightAdv) + 2 * int(darkAdv)) * (lightAdv ^ darkAdv);
+
+    const int   pcv    = shared.pawn_correction_entry(pos).pawn[bool(pos.pieces(QUEEN))][pawnIncentive];
     const int   micv   = shared.minor_piece_correction_entry(pos).minor;
     const int   wnpcv  = shared.nonpawn_correction_entry<WHITE>(pos).nonPawnWhite;
     const int   bnpcv  = shared.nonpawn_correction_entry<BLACK>(pos).nonPawnBlack;
@@ -124,7 +136,18 @@ void update_correction_history(const Position& pos,
     constexpr int nonPawnWeight = 179;
     auto&         shared        = workerThread.sharedHistory;
 
-    shared.pawn_correction_entry(pos).pawn[bool(pos.pieces(QUEEN))] << bonus;
+    constexpr Bitboard light = 0x55AA'55AA'55AA'55AAULL;
+    constexpr Bitboard dark  = ~light;
+
+    const Bitboard wb = pos.pieces(WHITE, BISHOP);
+    const Bitboard bb = pos.pieces(BLACK, BISHOP);
+
+    const bool lightAdv = bool(wb & light) && !bool(bb & light);
+    const bool darkAdv  = bool(wb & dark)  && !bool(bb & dark);
+
+    const int pawnIncentive = (int(lightAdv) + 2 * int(darkAdv)) * (lightAdv ^ darkAdv);
+
+    shared.pawn_correction_entry(pos).pawn[bool(pos.pieces(QUEEN))][pawnIncentive] << bonus;
     shared.minor_piece_correction_entry(pos).minor << bonus * 144 / 128;
     shared.nonpawn_correction_entry<WHITE>(pos).nonPawnWhite << bonus * nonPawnWeight / 128;
     shared.nonpawn_correction_entry<BLACK>(pos).nonPawnBlack << bonus * nonPawnWeight / 128;
