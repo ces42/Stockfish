@@ -125,8 +125,7 @@ ExtMove* partial_insertion_sort(ExtMove* begin, ExtMove* end,
             *q = tmp;
         }
 
-    // The first move is always sorted, even if it is below the limit.
-    return sortedEnd->value >= limit ? sortedEnd + 1 : sortedEnd;
+    return sortedEnd;
 }
 
 }  // namespace
