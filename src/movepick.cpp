@@ -310,23 +310,29 @@ dispatch:
 
         endBadCaptures = endBadMoves;
 
-        // initialize quiet moves
-        cur    = endBadMoves;
-        endCur = generate_and_score<QUIETS>();
+        // In the unlikely case that we've already been told to skip non-very-promising
+        // quiet moves, this early, some works by skipping generation, scoring and
+        // sorting of quiets
+        if (!skipQuiets)
+        {
+            // initialize quiet moves
+            cur    = endBadMoves;
+            endCur = generate_and_score<QUIETS>();
 
-        partial_insertion_sort(cur, endCur, -3560 * depth);
+            partial_insertion_sort(cur, endCur, -3560 * depth);
 
-        stage = GOOD_QUIET;
-        [[fallthrough]];
+            stage = GOOD_QUIET;
+            [[fallthrough]];
 
-    case GOOD_QUIET :
-        if (Move move = select([&]() {
-                if (cur->value > -14000 + 20000 * skipQuiets)
-                    return true;
-                *endBadMoves++ = *cur;
-                return false;
-            }))
-            return move;
+        case GOOD_QUIET :
+            if (Move move = select([&]() {
+                    if (cur->value > -14000 + 20000 * skipQuiets)
+                        return true;
+                    *endBadMoves++ = *cur;
+                    return false;
+                }))
+                return move;
+        }
 
         // Prepare the pointers to loop over the bad captures
         cur    = moves;
@@ -349,6 +355,7 @@ dispatch:
     }
 }
 
+// tells the movepicker to skip quiet moves, **unless they are very promising**
 void MovePicker::skip_quiet_moves() {
     skipQuiets = true;
     if (stage == BAD_MOVES)
