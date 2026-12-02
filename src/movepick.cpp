@@ -17,7 +17,6 @@
 */
 
 #include "movepick.h"
-
 #include <cassert>
 #include <limits>
 
@@ -50,40 +49,22 @@ struct MoveSorter {
     static constexpr int MAX_ELEMENTS = 16;
 
     // Set the uninitialized move values to INT_MIN, so that they sort less than any other move
-    __m512i sortedValues = _mm512_set1_epi32(std::numeric_limits<int>::min());
-    __m512i sortedMoves  = _mm512_setzero_si512();
+    __m512i sorted = _mm512_set1_epi32(std::numeric_limits<int>::min());
 
     void insert(const ExtMove& m) {
-        const __m512i move  = _mm512_set1_epi32(m.raw());
-        const __m512i value = _mm512_set1_epi32(m.value);
+        const __m512i move  = _mm512_set1_epi32(m.as_u32());
 
-        assert(m.value > std::numeric_limits<int>::min());
-        const u16 below = _mm512_cmplt_epi32_mask(sortedValues, value);
+        assert(m.value > -65535);
+        const __m512i value = _mm512_and_si512(move, _mm512_set1_epi32(0xffff0000));
 
-        // min picks the new score at the insertion point and the previous lane's score after it.
-        const __m512i predecessors = _mm512_alignr_epi32(sortedValues, value, 15);
-        sortedValues = _mm512_mask_min_epi32(sortedValues, below, value, predecessors);
-        sortedMoves  = _mm512_mask_expand_epi32(move, _kadd_mask16(below, -1), sortedMoves);
+        const u16 below = _mm512_cmplt_epi32_mask(sorted, value);
+        sorted = _mm512_mask_expand_epi32(move, _kadd_mask16(below, -1), sorted);
     }
 
     void write_sorted(ExtMove* moves, isize count) const {
-        static_assert(sizeof(ExtMove) == 8);
+        static_assert(sizeof(ExtMove) == 4);
         assert(count <= MAX_ELEMENTS);
-
-        // Because values and moves are stored separately, we need to reassemble the ExtMoves
-        auto write = [&](int offset, const __m512i indices) {
-            const isize storeCount = count - offset;
-
-            if (storeCount > 0)
-            {
-                const __m512i extMoves =
-                  _mm512_permutex2var_epi32(sortedMoves, indices, sortedValues);
-                _mm512_mask_storeu_epi64(moves + offset, (1 << storeCount) - 1, extMoves);
-            }
-        };
-
-        write(0, _mm512_setr_epi32(0, 16, 1, 17, 2, 18, 3, 19, 4, 20, 5, 21, 6, 22, 7, 23));
-        write(8, _mm512_setr_epi32(8, 24, 9, 25, 10, 26, 11, 27, 12, 28, 13, 29, 14, 30, 15, 31));
+        _mm512_mask_storeu_epi32(moves, (1 << count) - 1, sorted);
     }
 };
 #endif
@@ -219,8 +200,8 @@ ExtMove* MovePicker::generate_and_score() {
         const Piece     capturedPiece = pos.piece_on(to);
 
         if constexpr (Type == CAPTURES)
-            m.value =
-              capture_entry(*captureHistory, pos, move, threats) + 7 * PieceValue[capturedPiece];
+            m.value = (capture_entry(*captureHistory, pos, move, threats)
+                        + 7 * PieceValue[capturedPiece]) >> 3;
 
         else if constexpr (Type == QUIETS)
         {
@@ -247,15 +228,15 @@ ExtMove* MovePicker::generate_and_score() {
             if ((pos.check_squares(pt) & to) && pos.see_ge(m, -75))
                 value += 16384;
 
-            m.value = value;
+            m.value = value >> 4;
         }
 
         else  // Type == EVASIONS
         {
             if (pos.capture_stage(m))
-                m.value = PieceValue[capturedPiece] + (1 << 28);
+                m.value = PieceValue[capturedPiece] + (1 << 14);
             else
-                m.value = (*mainHist)[m.raw()] + (*ch0)[pc][to];
+                m.value = ((*mainHist)[m.raw()] + (*ch0)[pc][to]) >> 3;
         }
     }
     return it;
@@ -278,7 +259,7 @@ Move MovePicker::select(Pred filter) {
 // picking the move with the highest score from a list of generated moves.
 Move MovePicker::next_move() {
 
-    constexpr int goodQuietThreshold = -14000;
+    constexpr int goodQuietThreshold = -14000 >> 4;
 dispatch:
     switch (stage)
     {
@@ -317,7 +298,7 @@ dispatch:
             cur    = endBadMoves;
             endCur = generate_and_score<QUIETS>();
 
-            partial_insertion_sort(cur, endCur, -3560 * depth);
+            partial_insertion_sort(cur, endCur, -3560 * depth >> 4);
 
             stage = GOOD_QUIET;
             [[fallthrough]];
