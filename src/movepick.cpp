@@ -318,7 +318,10 @@ dispatch:
             cur         = endBadCaptures;
             endQuiets = generate_and_score<QUIETS>();
 
-            endCur = endGoodQuiets = partial_insertion_sort(cur, endQuiets, -12000);
+            {
+                auto good = std::max(-3000 -3000 * depth, -14000);
+                endCur = endGoodQuiets = partial_insertion_sort(cur, endQuiets, good);
+            }
 
             stage = GOOD_QUIET;
             [[fallthrough]];
@@ -344,7 +347,7 @@ dispatch:
 
         cur    = endGoodQuiets;
         endCur = endQuiets;
-        partial_insertion_sort(cur, endCur, std::min(-17000, -4100 * depth));
+        partial_insertion_sort(cur, endCur, -6500 -3600 * depth);
 
         stage = BAD_QUIETS;
         [[fallthrough]];
