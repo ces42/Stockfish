@@ -209,6 +209,9 @@ ExtMove* MovePicker::generate_and_score() {
     ExtMove* it = cur;
     for (const Move move : ml)
     {
+        if (move == ttMove)
+            continue;
+
         ExtMove& m = *it++;
         m          = move;
 
@@ -261,18 +264,6 @@ ExtMove* MovePicker::generate_and_score() {
     return it;
 }
 
-// Returns the next move satisfying a predicate function.
-// This never returns the TT move, as it was emitted before.
-template<typename Pred>
-Move MovePicker::select(Pred filter) {
-
-    for (; cur < endCur; ++cur)
-        if (*cur != ttMove && filter())
-            return *cur++;
-
-    return Move::none();
-}
-
 // This is the most important method of the MovePicker class. We emit one
 // new legal move on every call until there are no more moves left,
 // picking the move with the highest score from a list of generated moves.
@@ -301,13 +292,11 @@ dispatch:
         goto dispatch;
 
     case GOOD_CAPTURE :
-        if (Move move = select([&]() {
-                if (pos.see_ge(*cur, -cur->value / 18))
-                    return true;
+        for (; cur < endCur; ++cur)
+            if (pos.see_ge(*cur, -cur->value / 18))
+                return *cur++;
+            else
                 *endBadMoves++ = *cur;
-                return false;
-            }))
-            return move;
 
         endBadCaptures = endBadMoves;
 
@@ -323,13 +312,11 @@ dispatch:
             [[fallthrough]];
 
         case GOOD_QUIET :
-            if (Move move = select([&]() {
-                    if (cur->value > goodQuietThreshold)
-                        return true;
+            for (; cur < endCur; ++cur)
+                if (cur->value > goodQuietThreshold)
+                    return *cur++;
+                else
                     *endBadMoves++ = *cur;
-                    return false;
-                }))
-                return move;
         }
 
         // Prepare the pointers to loop over the bad captures
@@ -342,10 +329,14 @@ dispatch:
     case BAD_MOVES :
     case QSEARCH :
     case EVASION :
-        return select([]() { return true; });
+        return cur < endCur ? *cur++ : Move::none();
 
     case PROBCUT :
-        return select([&]() { return pos.see_ge(*cur, threshold); });
+        for (; cur < endCur; ++cur)
+            if (pos.see_ge(*cur, threshold))
+                return *cur++;
+
+        return Move::none();
 
     default :
         assert(false);
