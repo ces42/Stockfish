@@ -1914,8 +1914,7 @@ Value Search::Worker::qsearch(Position& pos, Stack* ss, Value alpha, Value beta)
                         Square    to           = move.to_sq();
                         bool      defended     = pos.threats_by(ALL_PIECES) & to;
                         PieceType capturedType = type_of(pos.piece_on(to));
-                        captureHistory[movedPiece][to][defended][capturedType]
-                            << 700 + 200 * (bestMove == ttData.move);
+                        captureHistory[movedPiece][to][defended][capturedType] << 600;
                     }
                     break;  // Fail high
                 }
