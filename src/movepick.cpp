@@ -54,7 +54,6 @@ struct MoveSorter {
     void insert(const ExtMove& m) {
         const __m512i move  = _mm512_set1_epi32(m.as_u32());
 
-        assert(m.value > -65535);
         const __m512i value = _mm512_and_si512(move, _mm512_set1_epi32(0xffff0000));
 
         const u16 below = _mm512_cmplt_epi32_mask(sorted, value);
@@ -283,7 +282,7 @@ dispatch:
 
     case GOOD_CAPTURE :
         if (Move move = select([&]() {
-                if (pos.see_ge(*cur, -cur->value / 18))
+                if (pos.see_ge(*cur, -cur->value * 4 / 9))
                     return true;
                 *endBadMoves++ = *cur;
                 return false;
