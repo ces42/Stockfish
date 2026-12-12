@@ -107,7 +107,7 @@ struct MoveSorter {
             for (int k = 0; k < CHUNKS; ++k)
                 above -= Vec(vals[k] > v + Vec(index[k] < i));
 
-            i16 rank = 0;
+            u16 rank = 0;
             for (int l = 0; l < LANES; ++l)
                 rank += above[l];
 
