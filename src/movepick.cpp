@@ -72,18 +72,18 @@ struct MoveSorter {
     static constexpr int MAX_ELEMENTS = 32;
 
     #ifdef USE_AVX2
-    typedef int Vec __attribute__((vector_size(32)));
+    typedef i16 Vec __attribute__((vector_size(32)));
     #else
-    typedef int Vec __attribute__((vector_size(16)));
+    typedef i16 Vec __attribute__((vector_size(16)));
     #endif
-    static constexpr int LANES = sizeof(Vec) / sizeof(int);
+    static constexpr int LANES = sizeof(Vec) / sizeof(i16);
 
-    int     values[MAX_ELEMENTS];
+    i16     values[MAX_ELEMENTS];
     ExtMove moves[MAX_ELEMENTS];
 
     MoveSorter() {
-        for (int& v : values)
-            v = std::numeric_limits<int>::min();
+        for (i16& v : values)
+            v = std::numeric_limits<i16>::min();
     }
 
     template<int N>
@@ -91,19 +91,19 @@ struct MoveSorter {
         constexpr int CHUNKS = N / LANES;
         Vec           vals[CHUNKS], index[CHUNKS];
 
-        for (int k = 0; k < CHUNKS; ++k)
+        for (i16 k = 0; k < CHUNKS; ++k)
         {
             std::memcpy(&vals[k], values + k * LANES, sizeof(Vec));
-            for (int l = 0; l < LANES; ++l)
+            for (i16 l = 0; l < LANES; ++l)
                 index[k][l] = k * LANES + l;
         }
 
-        for (int i = 0; i < n; ++i)
+        for (i16 i = 0; i < n; ++i)
         {
-            const int v     = values[i];
+            const i16 v     = values[i];
             Vec       above = {};
 
-            assert(v > std::numeric_limits<int>::min());
+            assert(v > std::numeric_limits<i16>::min());
             for (int k = 0; k < CHUNKS; ++k)
                 above -= Vec(vals[k] > v + Vec(index[k] < i));
 
@@ -119,11 +119,12 @@ struct MoveSorter {
         assert(count <= MAX_ELEMENTS);
 
         if (count < MAX_ELEMENTS)
-            values[count] = std::numeric_limits<int>::min();
+            values[count] = std::numeric_limits<i16>::min();
 
-        if (count <= 8)
-            write_ranked<8>(dst, int(count));
-        else if (count <= 16)
+        // if (count <= 8)
+        //     write_ranked<8>(dst, int(count));
+        // else
+        if (count <= 16)
             write_ranked<16>(dst, int(count));
         else
             write_ranked<32>(dst, int(count));
