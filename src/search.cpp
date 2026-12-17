@@ -869,8 +869,8 @@ Value Search::Worker::search(
     assert(ttHit || (ttData.move == Move::none() && ttData.value == VALUE_NONE));
 
     ss->ttHit    = ttHit;
-    ttData.move  = rootNode ? rootMoves[pvIdx].pv[0] : ttData.move;
-    ttData.value = value_from_tt(ttData.value, ss->ply, pos.rule50_count());
+    ttData.move = rootNode ? rootMoves[pvIdx].pv[0] : excludedMove ? Move::none() : ttData.move;
+    ttData.value = excludedMove ? VALUE_NONE : value_from_tt(ttData.value, ss->ply, pos.rule50_count());
     ss->ttPv     = excludedMove ? ss->ttPv : PvNode || ttData.is_pv;
     ttCapture    = ttData.move && pos.capture_stage(ttData.move);
 
@@ -926,7 +926,7 @@ Value Search::Worker::search(
 
     // Step 6. At non-PV nodes we check for an early TT cutoff. Note that we
     //         always check the validity of the TT value because of access races.
-    if (!PvNode && !excludedMove && is_valid(ttData.value)
+    if (!PvNode && is_valid(ttData.value)
         && ttData.depth > depth - (ttData.value <= beta))
     {
         // Case A: TT entry can produce a cutoff
@@ -1314,10 +1314,11 @@ moves_loop:  // When in check, search starts here
         //
         // (*Scaler) Generally, higher singularBeta (i.e closer to ttValue)
         // and lower extension margins scale well.
-        if (!rootNode && move == ttData.move && !excludedMove && depth >= 6 + ss->ttPv
+        if (!rootNode && move == ttData.move && depth >= 6 + ss->ttPv
             && is_valid(ttData.value) && !is_decisive(ttData.value) && (ttData.bound & BOUND_LOWER)
             && ttData.depth >= depth - 3 && !is_shuffling(move, ss, pos) && !seekMate)
         {
+            assert(!excludedMove);
             Value singularBeta =
               ttData.value - (947 * depth + 970 * (ss->ttPv && !PvNode) * depth) / 1024;
             Depth singularDepth = newDepth / 2;
