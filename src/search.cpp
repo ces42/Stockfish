@@ -1392,7 +1392,7 @@ moves_loop:  // When in check, search starts here
                    + (ttData.depth >= depth) * (834 + cutNode * 933);
 
             // Base reduction offset to compensate for other tweaks
-            r += 696;
+            r += 696 - 150 * bool(excludedMove);
 
             r -= moveCount * 70;
             r -= std::abs(correctionValue) / 25622;
