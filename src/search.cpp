@@ -892,10 +892,10 @@ Value Search::Worker::search(
     assert(ttHit || (ttData.move == Move::none() && ttData.value == VALUE_NONE));
 
     ss->ttHit            = ttHit;
+    const bool ttCapture = ttData.move && pos.capture_stage(ttData.move);
     ttData.move          = rootNode ? rootMoves[pvIdx].pv[0] : excludedMove ? Move::none() : ttData.move;
     ttData.value         = excludedMove ? VALUE_NONE : value_from_tt(ttData.value, ss->ply, pos.rule50_count());
     ss->ttPv             = excludedMove ? ss->ttPv : PvNode || ttData.is_pv;
-    const bool ttCapture = ttData.move && pos.capture_stage(ttData.move);
 
     // Step 5. Static evaluation of the position
     Value unadjustedStaticEval = VALUE_NONE;
