@@ -94,6 +94,11 @@ static_assert(
 
 namespace {
 
+constexpr Key bishop_pawn_key(Piece pc, Square s) {
+    assert(type_of(pc) == BISHOP);
+    return Zobrist::psq[pc][(u8(s) ^ rank_of(s)) & 1];
+}
+
 constexpr std::string_view PieceToChar(" PNBRQK  pnbrqk");
 
 static constexpr Piece Pieces[] = {W_PAWN, W_KNIGHT, W_BISHOP, W_ROOK, W_QUEEN, W_KING,
@@ -627,6 +632,9 @@ void Position::set_state() const {
         {
             st->nonPawnKey[color_of(pc)] ^= Zobrist::psq[pc][s];
 
+            if (type_of(pc) == BISHOP)
+                st->pawnKey ^= bishop_pawn_key(pc, s);
+
             if (type_of(pc) != KING)
             {
                 st->nonPawnMaterial[color_of(pc)] += PieceValue[pc];
@@ -973,7 +981,11 @@ void Position::do_move(Move m, bool givesCheck, Dirties& dirties, const SharedHi
             st->nonPawnKey[them] ^= Zobrist::psq[captured][capsq];
 
             if (type_of(captured) <= BISHOP)
+            {
                 st->minorPieceKey ^= Zobrist::psq[captured][capsq];
+                if (type_of(captured) == BISHOP)
+                    st->pawnKey ^= bishop_pawn_key(captured, capsq);
+            }
         }
 
         dp.remove_pc = captured;
@@ -1053,7 +1065,11 @@ void Position::do_move(Move m, bool givesCheck, Dirties& dirties, const SharedHi
             st->nonPawnKey[us] ^= Zobrist::psq[promotion][to];
 
             if (pt <= BISHOP)
+            {
                 st->minorPieceKey ^= Zobrist::psq[promotion][to];
+                if (pt == BISHOP)
+                    st->pawnKey ^= bishop_pawn_key(promotion, to);
+            }
 
             // Update material
             st->nonPawnMaterial[us] += PieceValue[promotion];
