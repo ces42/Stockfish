@@ -1245,7 +1245,8 @@ moves_loop:  // When in check, search starts here
 
     value = bestValue;
 
-    int moveCount = 0;
+    int   moveCount     = 0;
+    Value singularValue = VALUE_NONE;
 
     // Step 14. Loop through all legal moves until no moves remain
     // or a beta cutoff occurs.
@@ -1379,13 +1380,23 @@ moves_loop:  // When in check, search starts here
             Value singularBeta =
               ttData.value - (947 * depth + 970 * (ss->ttPv && !PvNode) * depth) / 1024;
             Depth singularDepth = newDepth / 2;
+            assert(singularDepth == (depth - 1) / 2);
 
-            ss->excludedMove = move;
-            value = search<NonPV>(pos, ss, singularBeta - 1, singularBeta, singularDepth, cutNode);
-            ss->excludedMove = Move::none();
+            // A successful singular search before increased depth after computing
+            // its value of singularDepth
+            Depth ttSingularDepth = (ttData.depth - 2) / 2;
+            value = value_from_tt(ttData.singularValue, ss->ply, pos.rule50_count());
+            if (value >= singularBeta || ttSingularDepth < singularDepth)
+            {
+                ss->excludedMove = move;
+                value = search<NonPV>(pos, ss, singularBeta - 1, singularBeta, singularDepth, cutNode);
+                ss->excludedMove = Move::none();
+            }
 
             if (value < singularBeta)
             {
+                singularValue = value_to_tt(value, ss->ply);
+
                 int corrValAdj   = std::abs(correctionValue) / 201447;
                 int doubleMargin = -2 + 191 * PvNode - 161 * !ttCapture - corrValAdj
                                  - 383 * ttMoveHistory / 32768 - (ss->ply > rootDepth) * 37;
@@ -1713,7 +1724,8 @@ moves_loop:  // When in check, search starts here
                        : PvNode && bestMove ? BOUND_EXACT
                                             : BOUND_UPPER,
                        moveCount != 0 ? depth : std::min(MAX_PLY - 1, depth + 6), bestMove,
-                       unadjustedStaticEval, tt.generation());
+                       unadjustedStaticEval, tt.generation(),
+                       bestMove == ttData.move ? singularValue : VALUE_NONE);
 
     // Adjust correction history if the best move is not a capture and
     // the error direction matches whether we are above/below bounds.

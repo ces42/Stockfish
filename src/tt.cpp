@@ -35,7 +35,7 @@
 namespace Stockfish {
 
 
-// TTEntry struct is the 8 bytes transposition table entry, defined as:
+// TTEntry fields:
 //
 // depth       8 bit
 // pv node     1 bit
@@ -44,6 +44,7 @@ namespace Stockfish {
 // move       16 bit
 // value      16 bit
 // evaluation 16 bit
+// singular   16 bit
 //
 // The 21-bit keys are packed separately in Cluster::keys.
 //
@@ -70,7 +71,8 @@ struct TTEntry {
                       Value(eval16),
                       Depth(DEPTH_NONE + storedDepth),
                       Bound((flags & BOUND_MASK) >> BOUND_SHIFT),
-                      bool(flags & PV_MASK)};
+                      bool(flags & PV_MASK),
+                      Value(singularValue16)};
     }
 
     // Check if the TT entry is occupied
@@ -88,6 +90,7 @@ struct TTEntry {
     RelaxedAtomic<Move> move16;
     RelaxedAtomic<i16>  value16;
     RelaxedAtomic<i16>  eval16;
+    RelaxedAtomic<i16>  singularValue16;
 };
 
 // A TranspositionTable is an array of Cluster, of size clusterCount. Each
@@ -100,20 +103,21 @@ static constexpr int ClusterSize = 3;
 static constexpr int KeyBits     = 21;
 static constexpr u64 KeyMask     = (1ULL << KeyBits) - 1;
 
-struct Cluster {
+struct alignas(64) Cluster {
     // keys contains the low 21 bits of the Zobrist keys of the 3 TT entries in this cluster,
     // packed together into 63 bits of an u64
     RelaxedAtomic<u64> keys;
     TTEntry            entry[ClusterSize];
+
 };
 
-static_assert(sizeof(Cluster) == 32, "Suboptimal Cluster size");
+static_assert(sizeof(Cluster) == 64, "Suboptimal Cluster size");
 
 // Populates the TTEntry and its key with a new node's data, possibly overwriting
 // an old position. The update is non-atomic and can be racy. We convert external
 // types to internal bitfields.
-void TTWriter::write(
-  Key k, Value v, bool pv, Bound b, Depth d, Move m, Value ev, u8 curr_generation) {
+void TTWriter::write(Key k, Value v, bool pv, Bound b, Depth d, Move m, Value ev,
+                     u8 curr_generation, Value singularValue) {
 
     const int shift   = KeyBits * index;
     const u64 keys    = cluster->keys;
@@ -122,7 +126,12 @@ void TTWriter::write(
 
     // Preserve the old ttmove if we don't have a new one
     if (m || keyDiff)
+    {
+        // The move can change even when the rest of the write is rejected.
+        if (m != Move(entry.move16))
+            entry.singularValue16 = VALUE_NONE;
         entry.move16 = m;
+    }
 
     // Overwrite less valuable entries (cheapest checks first)
     if (b == BOUND_EXACT || keyDiff || d - DEPTH_NONE + 2 * pv > entry.depth8 - 4
@@ -137,6 +146,7 @@ void TTWriter::write(
         entry.genBound8 = u8(curr_generation | b << BOUND_SHIFT | u8(pv) << PV_SHIFT);
         entry.value16   = i16(v);
         entry.eval16    = i16(ev);
+        entry.singularValue16 = i16(singularValue);
     }
 
     // Secondary aging. Important for elementary mate finding.
